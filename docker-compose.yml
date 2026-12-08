@@ -1,0 +1,75 @@
+# De-Royal Heights College & CBT Engine — 1 Million High-Availability Topology
+services:
+  nginx-edge-proxy:
+    image: nginx:1.27-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/cbt-edge-cache.conf:/etc/nginx/conf.d/default.conf:ro
+      - nginx-edge-cache:/var/cache/nginx
+    depends_on:
+      - cbt-origin-primary
+    networks:
+      - cbt-mesh
+
+  cbt-origin-primary:
+    build: .
+    restart: always
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - SESSION_SECRET=${SESSION_SECRET:-production_cbt_1m_secure_salt_2026}
+      - BANK_WEBHOOK_SECRET=${BANK_WEBHOOK_SECRET:-dhc_bank_webhook_hmac_secret_2026}
+      - REDIS_URL=redis://redis-cluster-cache:6379
+      - DATABASE_URL=postgresql://${PGUSER:-dhc_admin}:${PGPASSWORD:-dhc_cluster_pass_2026}@postgres-archive-replica:5432/deroyal_cbt
+      - PG_POOL_MAX=40
+      - CLUSTER_NODE_ID=${CLUSTER_NODE_ID:-cbt-worker-1}
+      - BACKUP_DIR=/app/data/backups
+    volumes:
+      - cbt-sqlite-wal-data:/app/data
+      - cbt-uploads:/app/uploads
+    depends_on:
+      - redis-cluster-cache
+      - postgres-archive-replica
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "4.00"
+          memory: 4096M
+    networks:
+      - cbt-mesh
+
+  redis-cluster-cache:
+    image: redis:7.4-alpine
+    restart: always
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "1024mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - cbt-redis-data:/data
+    networks:
+      - cbt-mesh
+
+  postgres-archive-replica:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      - POSTGRES_DB=deroyal_cbt
+      - POSTGRES_USER=${PGUSER:-dhc_admin}
+      - POSTGRES_PASSWORD=${PGPASSWORD:-dhc_cluster_pass_2026}
+    volumes:
+      - cbt-postgres-data:/var/lib/postgresql/data
+    networks:
+      - cbt-mesh
+
+volumes:
+  cbt-sqlite-wal-data:
+  cbt-uploads:
+  cbt-redis-data:
+  cbt-postgres-data:
+  nginx-edge-cache:
+
+networks:
+  cbt-mesh:
+    driver: bridge

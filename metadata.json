@@ -1,0 +1,6 @@
+{
+  "name": "Deroyal Heights College",
+  "description": "Computer-Based Testing, Live Proctoring, Plagiarism Detection, Automated Scheduling, and Multi-Role Academic Portal for Deroyal Heights College.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
